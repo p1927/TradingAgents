@@ -204,8 +204,7 @@ def hostpath_sites(tree: ast.AST) -> list:
 
 
 CLOCK_ALLOWED: dict[str, tuple[int, str]] = {
-    'cli/prompts.py': (1, 'interactive operator CLI: refuses an analysis date after the date of the person typing it'),
-    'tradingagents/dataflows/date_window.py': (1, "upstream get_current_date (host date); the Trade pipeline passes an explicit trade_date")}
+    'tradingagents/dataflows/date_window.py': (1, "get_current_date: host date only for a ticker with no market_timezone")}
 UTCDAY_ALLOWED: dict[str, tuple[int, str]] = {}
 WRITES_ALLOWED: dict[str, tuple[int, str]] = {}
 SECRETS_ALLOWED: dict[str, tuple[int, str]] = {}

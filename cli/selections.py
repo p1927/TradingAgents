@@ -1,6 +1,5 @@
 """The interactive choices for a run: ticker, date, analysts, depth, provider and models."""
 
-import datetime
 import os
 from pathlib import Path
 
@@ -37,6 +36,8 @@ from cli.prompts import (
     select_research_depth,
     select_shallow_thinking_agent,
 )
+from tradingagents.dataflows.config import set_config
+from tradingagents.dataflows.date_window import get_current_date, market_timezone
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.llm_clients.factory import REASONING_EFFORT_PROVIDERS
 from tradingagents.llm_clients.openai_client import check_endpoint
@@ -184,12 +185,13 @@ def _prompt_selections(prefs, flags):
             f"[green]Detected asset type:[/green] {asset_type.value}"
         )
 
-    # Step 2: Analysis date
+    # Step 2: Analysis date, on the ticker's market clock
+    set_config({"market_timezone": market_timezone(selected_ticker)})
     if flags.get("date") is not None:
         analysis_date = _from_flag(parse_analysis_date, flags["date"])
         console.print(f"[green]✓ Analysis date from --date:[/green] {analysis_date}")
     else:
-        default_date = datetime.datetime.now().strftime("%Y-%m-%d")
+        default_date = get_current_date()
         console.print(
             create_question_box(
                 "Step 2: Analysis Date",
@@ -375,7 +377,7 @@ def get_analysis_date():
     """Get the analysis date from user input."""
     while True:
         date_str = typer.prompt(
-            "", default=datetime.datetime.now().strftime("%Y-%m-%d")
+            "", default=get_current_date()
         )
         try:
             return parse_analysis_date(date_str)

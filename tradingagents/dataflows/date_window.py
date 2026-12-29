@@ -13,7 +13,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from tradingagents.dataflows.config import get_config
+
+# Host hook: ``(ticker) -> IANA zone`` of the market it trades on, None for the host's clock.
+MARKET_TIMEZONE: Callable[[str], str | None] | None = None
+
+
+def market_timezone(ticker: str) -> str | None:
+    """The zone whose calendar dates a run on ``ticker`` uses, or None for the host's."""
+    return MARKET_TIMEZONE(ticker) if MARKET_TIMEZONE else None
 
 
 def to_utc(dt: datetime) -> datetime:
@@ -36,9 +48,11 @@ def in_window(pub_dt: datetime | None, start_dt: datetime, end_dt: datetime) -> 
     return end_exclusive >= datetime.now(UTC)
 
 
-def get_current_date() -> str:
-    """Today's date, YYYY-MM-DD."""
-    return date.today().strftime("%Y-%m-%d")
+def get_current_date(zone: str | None = None) -> str:
+    """Today's date, YYYY-MM-DD, in ``zone``, else the run's ``market_timezone``, else the host's."""
+    zone = zone or get_config().get("market_timezone")
+    today = datetime.now(ZoneInfo(zone)).date() if zone else date.today()
+    return today.strftime("%Y-%m-%d")
 
 
 def is_historical(run_date) -> bool:
@@ -64,7 +78,7 @@ def coverage_gap(
     """
     now = datetime.now(UTC)
     oldest = min((to_utc(d) for d in dates if d is not None), default=now)
-    if datetime.strptime(end_date, "%Y-%m-%d").date() > now.date():
+    if end_date > get_current_date():
         reason = "the window extends past today"
     elif oldest.date() > datetime.strptime(start_date, "%Y-%m-%d").date():
         reason = "it only serves recent items"

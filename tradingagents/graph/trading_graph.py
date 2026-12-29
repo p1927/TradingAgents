@@ -11,7 +11,7 @@ import tradingagents
 from tradingagents.agents.context import build_instrument_context, resolve_instrument_identity
 from tradingagents.agents.rating import run_rating
 from tradingagents.dataflows.config import run_config, run_config_context, set_config
-from tradingagents.dataflows.date_window import get_current_date, is_historical
+from tradingagents.dataflows.date_window import get_current_date, is_historical, market_timezone
 from tradingagents.dataflows.symbols import safe_ticker_component
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.llm_clients import create_tier_client, tier_provider
@@ -45,6 +45,7 @@ def _validate_trade_date(trade_date) -> str:
 # whether it checkpoints, and how often it retries a provider.
 _NOT_IN_SIGNATURE = frozenset({
     "results_dir", "data_cache_dir", "memory_log_path", "checkpoint_enabled", "llm_max_retries",
+    "market_timezone",  # follows from the ticker, which the thread ID already keys
 })
 
 
@@ -127,6 +128,14 @@ class TradingAgentsGraph:
         identity = resolve_instrument_identity(ticker)
         return build_instrument_context(ticker, asset_type, identity, trade_date)
 
+    def _checked_trade_date(self, ticker, trade_date) -> str:
+        """Put the run on ``ticker``'s market clock, then validate its date against it."""
+        zone = {"market_timezone": market_timezone(ticker)}
+        self.config = {**getattr(self, "config", {}), **zone}  # tests call this on a bare instance
+        set_config(zone)  # the CLI streams the graph on the process-wide config
+        with run_config(self.config):
+            return _validate_trade_date(trade_date)
+
     def _memory_as_of(self, trade_date) -> str | None:
         """Point-in-time cutoff for past-context lessons (#1251).
 
@@ -180,7 +189,7 @@ class TradingAgentsGraph:
         ``tradingagents.agents.rating.is_review`` before mapping it to the
         PortfolioRating enum.
         """
-        trade_date = _validate_trade_date(trade_date)
+        trade_date = self._checked_trade_date(company_name, trade_date)
 
         with run_config(self.config), \
                 self.checkpoint_scope(company_name, trade_date, asset_type, portfolio) as thread_id_value:
@@ -297,7 +306,7 @@ class TradingAgentsGraph:
         memory log's lessons are not here: the graph's Memory Log step settles
         and loads them alongside the analysts (see ``_memory_step``).
         """
-        trade_date = _validate_trade_date(trade_date)
+        trade_date = self._checked_trade_date(company_name, trade_date)
         return self.propagator.create_initial_state(
             company_name,
             trade_date,
