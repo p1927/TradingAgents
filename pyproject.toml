@@ -18,7 +18,8 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=3.1.1",
     "markdown-it-py>=4.0",
     "packaging>=24.0",
-    "pandas>=3.0.6",
+    # Trade fork: vibe-trading-ai (installed into the same venv) requires pandas<3; the suite passes on 2.3.
+    "pandas>=2.3.0",
     "python-dotenv>=1.0.0",
     "pytz>=2025.2",
     "questionary>=2.1.0",
