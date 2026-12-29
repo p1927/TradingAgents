@@ -53,6 +53,7 @@ type Ask = {
   brief: string;
   tools?: Tool[];
   steps: number;
+  maxTokens?: number | undefined;
 };
 
 /** One role's answer. An answer that is blank, or a run that failed, ends the debate: nothing is guessed. */
@@ -64,6 +65,7 @@ async function ask(role: Ask, host: Host, signal: AbortSignal): Promise<string> 
     system: role.system,
     tools: (role.tools ?? []).map((tool) => tool.name),
     caps: { steps: role.steps },
+    ...(role.maxTokens ? { maxOutputTokens: role.maxTokens } : {}),
   };
   const outcome = await runAgent(spec, role.brief, {
     client: role.client,
@@ -101,7 +103,11 @@ export async function runDebate(
     "Portfolio context: not provided. You do not know the caller's current holdings or cash, so do not " +
       "assume a flat book; give direction and sizing guidance in terms the caller can apply to their own position.";
   const say = (role: Omit<Ask, "system" | "steps"> & { system?: string }) =>
-    ask({ steps: 1, ...role, system: (role.system ?? PLAIN) + language }, host, signal);
+    ask(
+      { steps: 1, maxTokens: start.model.max_tokens, ...role, system: (role.system ?? PLAIN) + language },
+      host,
+      signal,
+    );
 
   const analyst = async (entry: Start["analysts"][number]): Promise<[AnalystKey, string]> => {
     const name = `${entry.key} analyst`;
@@ -144,6 +150,7 @@ export async function runDebate(
         brief: ticker,
         tools,
         steps: start.rounds.tools,
+        maxTokens: start.model.max_tokens,
       },
       host,
       signal,

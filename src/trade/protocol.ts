@@ -25,6 +25,8 @@ export const startSchema = z.object({
     quick: z.string().min(1),
     /** The environment variable the key is read from: a key never travels in the request. */
     key_env: z.string().min(1),
+    /** The host's output cap per request; absent means the model's own limit (reasoning counts against it). */
+    max_tokens: z.number().int().positive().optional(),
   }),
   instrument_context: z.string().min(1),
   portfolio_context: z.string().default(""),

@@ -129,3 +129,14 @@ test("a rating is read from the decision's own label, else REVIEW", () => {
   expect(parseRating("We would not Sell here.")).toBe("REVIEW");
   expect(parseRating("Rating Scale: Buy, Hold, Sell")).toBe("REVIEW");
 });
+
+test("the host's output cap is asked of MiniMax on every request", async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const fake = (async (_input: unknown, init?: RequestInit) => {
+    bodies.push(JSON.parse(init?.body as string));
+    return sse({ content: "**Rating**: Hold" }, "stop");
+  }) as typeof fetch;
+  const io = host({ ...start, model: { ...start.model, max_tokens: 777 } }, reply);
+  expect(await serve({ ...io, env: { MINIMAX_API_KEY: "k" }, fetch: fake })).toBe(0);
+  expect(bodies.every((body) => body.max_completion_tokens === 777)).toBe(true);
+});
