@@ -91,6 +91,9 @@ def test_every_command_is_registered_when_run_as_a_module():
     # Help draws boxes in UTF-8; read it as such whatever the locale (cp1252 on Windows).
     out = subprocess.run([sys.executable, "-m", "cli.main", "backtest", "--help"],
                          capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         # The fork root: -m resolves `cli` from the cwd first, and an
+                         # enclosing project may install a `cli` package of its own.
+                         cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=120)
     assert out.returncode == 0, out.stderr[-400:]
     # Where the terminal takes colour, help styles each option and splits

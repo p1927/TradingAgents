@@ -26,6 +26,11 @@ def _blank_settings_overlay():
 
 _blank_settings_overlay()
 
+# Inside the Trade monorepo this suite tests the fork unpatched: importing trade_integrations
+# otherwise installs Trade's patches (and requires a Trade hub) on the fork's own code.
+# TRADE_INTEGRATIONS_SKIP_APPLY=0 turns them back on.
+os.environ.setdefault("TRADE_INTEGRATIONS_SKIP_APPLY", "1")
+
 
 def _own_file_locations():
     """Keep the suite's results, cache and memory log in a directory of its own.
