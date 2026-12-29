@@ -20,6 +20,7 @@
     "compile": "npm run build && bun scripts/compile.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p scripts/tsconfig.json",
     "lint": "biome check .",
+    "test": "bun test test",
     "format": "biome format --write ."
   },
   "devDependencies": {
