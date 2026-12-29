@@ -22,14 +22,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 #: Files and directories this repo owns for Trade. Add a new Trade-owned directory here.
 SCOPE = ('cli/main.py',
- 'cli/utils.py',
+ 'cli/prompts.py',
  'main.py',
  'tradingagents/__init__.py',
  'tradingagents/agents/analysts/news_analyst.py',
  'tradingagents/agents/analysts/sentiment_analyst.py',
- 'tradingagents/agents/utils/rating.py',
- 'tradingagents/dataflows/alpha_vantage_common.py',
- 'tradingagents/dataflows/alpha_vantage_indicator.py',
+ 'tradingagents/agents/rating.py',
+ 'tradingagents/dataflows/vendors/alpha_vantage/common.py',
+ 'tradingagents/dataflows/vendors/alpha_vantage/indicator.py',
+ 'tradingagents/dataflows/date_window.py',
+ 'tradingagents/graph/analyst_execution.py',
  'tradingagents/dataflows/errors.py',
  'tradingagents/llm_clients/factory.py',
  'tradingagents/llm_clients/openai_client.py',
@@ -85,11 +87,7 @@ def clock_sites(tree: ast.AST) -> list:
             continue
         f = _dotted(n.func)
         bare = not (n.args or n.keywords)
-        if f.endswith("date.today") or f.endswith("datetime.today") or f.endswith("datetime.utcnow"):
-            out.append([n.lineno, f])
-        elif (f.endswith("datetime.now") or f.endswith("Timestamp.now")) and bare:
-            out.append([n.lineno, f])
-        elif f.endswith("fromtimestamp") and len(n.args) + len(n.keywords) < 2:
+        if f.endswith("date.today") or f.endswith("datetime.today") or f.endswith("datetime.utcnow") or (f.endswith("datetime.now") or f.endswith("Timestamp.now")) and bare or f.endswith("fromtimestamp") and len(n.args) + len(n.keywords) < 2:
             out.append([n.lineno, f])
     return out
 
@@ -179,9 +177,7 @@ def fill_sites(tree: ast.AST) -> list:
             out.append([n.lineno, "merge_asof-no-tolerance"])
         elif attr == "rolling" and any(k.arg == "center" and isinstance(k.value, ast.Constant) and k.value.value is True for k in n.keywords):
             out.append([n.lineno, "rolling-center"])
-        elif attr == "shift" and n.args and isinstance(n.args[0], ast.UnaryOp) and isinstance(n.args[0].op, ast.USub):
-            out.append([n.lineno, "shift-negative"])
-        elif attr == "shift" and n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, int) and n.args[0].value < 0:
+        elif attr == "shift" and n.args and isinstance(n.args[0], ast.UnaryOp) and isinstance(n.args[0].op, ast.USub) or attr == "shift" and n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, int) and n.args[0].value < 0:
             out.append([n.lineno, "shift-negative"])
     return out
 
@@ -207,14 +203,14 @@ def hostpath_sites(tree: ast.AST) -> list:
     return out
 
 
-CLOCK_ALLOWED: dict[str, tuple[int, str]] = {'cli/main.py': (6,
-                 'interactive operator CLI: default analysis date, progress-line and report-file stamps typed by a person on the host; the '
-                 'Trade pipeline passes an explicit date')}
+CLOCK_ALLOWED: dict[str, tuple[int, str]] = {
+    'cli/prompts.py': (1, 'interactive operator CLI: refuses an analysis date after the date of the person typing it'),
+    'tradingagents/dataflows/date_window.py': (1, "upstream get_current_date (host date); the Trade pipeline passes an explicit trade_date")}
 UTCDAY_ALLOWED: dict[str, tuple[int, str]] = {}
-WRITES_ALLOWED: dict[str, tuple[int, str]] = {'cli/main.py': (1, 'report file the operator asked for, written once by the interactive CLI')}
+WRITES_ALLOWED: dict[str, tuple[int, str]] = {}
 SECRETS_ALLOWED: dict[str, tuple[int, str]] = {}
 FILL_ALLOWED: dict[str, tuple[int, str]] = {}
-HOSTPATH_ALLOWED: dict[str, tuple[int, str]] = {'cli/utils.py': (3,
+HOSTPATH_ALLOWED: dict[str, tuple[int, str]] = {'cli/prompts.py': (3,
                   'the default ports of local LLM servers (Ollama 11434, vLLM 8000, LM Studio 1234): third-party defaults, not a Trade '
                   'tier service'),
  'tradingagents/llm_clients/openai_client.py': (3,

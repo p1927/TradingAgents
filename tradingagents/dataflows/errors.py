@@ -7,8 +7,7 @@ these (or a thin vendor-named subclass) and needs no new ``except`` clause.
 
     VendorError
     ├── NoMarketDataError          no usable rows (empty result OR stale data)
-    ├── VendorRateLimitError       transient throttle -> skip to next vendor
-    ├── VendorUnavailableError     service unreachable (outage, not missing data)
+    ├── VendorUnavailableError     throttled or failed request -> skip to next vendor
     └── VendorNotConfiguredError   missing API key/config -> vendor unavailable
 
 The number of types is the number of distinct router reactions, not the number
@@ -45,14 +44,10 @@ class NoMarketDataError(VendorError):
 
 
 class VendorUnavailableError(VendorError):
-    """The vendor service could not be reached (connection refused, timeout, dropped connection).
+    """A vendor could not answer: it throttled or failed the request.
 
-    Distinct from ``NoMarketDataError``: the service is down, not short of data for a symbol, so a
-    job record reads as an outage rather than as missing market data."""
-
-
-class VendorRateLimitError(VendorError):
-    """A vendor throttled the request; the router skips to the next vendor."""
+    Says nothing about the instrument; the router skips to the next vendor.
+    """
 
 
 class VendorNotConfiguredError(VendorError, ValueError):

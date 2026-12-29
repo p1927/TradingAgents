@@ -6,26 +6,26 @@ a historical run).
 """
 import pytest
 
-import tradingagents.dataflows.alpha_vantage_indicator as avi
-from tradingagents.dataflows.errors import VendorRateLimitError
+import tradingagents.dataflows.vendors.alpha_vantage.indicator as avi
+from tradingagents.dataflows.errors import VendorUnavailableError
 
-# alpha_vantage_common imports without trade_integrations (that is lazy), so this runs standalone.
-from tradingagents.dataflows.alpha_vantage_common import _filter_csv_by_date_range
+# the Alpha Vantage client imports without trade_integrations (that is lazy), so this runs standalone.
+from tradingagents.dataflows.vendors.alpha_vantage.common import _filter_csv_by_date_range
 
 
 @pytest.mark.unit
 def test_rate_limited_indicator_raises_for_the_router(monkeypatch):
     def limited(*_a, **_k):
-        raise VendorRateLimitError("daily cap")
+        raise VendorUnavailableError("daily cap")
 
     monkeypatch.setattr(avi, "_make_api_request", limited)
-    with pytest.raises(VendorRateLimitError):
+    with pytest.raises(VendorUnavailableError):
         avi.get_indicator("AAPL", "rsi", "2026-01-10", 5)
 
 
 @pytest.mark.unit
 def test_undatable_csv_body_is_an_error_not_unfiltered_data():
-    with pytest.raises(ValueError, match="could not be date-filtered"):
+    with pytest.raises(VendorUnavailableError, match="no data rows"):
         _filter_csv_by_date_range('{"Error Message": "Invalid API call"}', "2026-01-01", "2026-01-10")
 
 
