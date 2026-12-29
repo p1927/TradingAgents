@@ -23,11 +23,11 @@ import math
 import os
 import time
 from datetime import date, datetime
+from importlib.metadata import version
 from pathlib import Path
 
 import requests
 
-from tradingagents import __version__
 from tradingagents.dataflows.config import get_config
 from tradingagents.dataflows.errors import NoMarketDataError, VendorUnavailableError
 from tradingagents.dataflows.files import replace_file
@@ -100,7 +100,7 @@ def _user_agent() -> str:
     so SEC can reach you about your traffic rather than the project.
     """
     configured = os.getenv("SEC_EDGAR_USER_AGENT", "").strip()
-    return configured or f"TradingAgents/{__version__} (contact@example.com)"
+    return configured or f"TradingAgents/{version('tradingagents')} (contact@example.com)"
 
 
 
