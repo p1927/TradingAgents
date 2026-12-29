@@ -1403,3 +1403,13 @@ def test_a_run_does_not_wait_on_another_settlement_pass(tmp_path):
     worker.join()
 
     assert elapsed < 1 and result.settled == [] and result.failed == []
+
+
+def test_an_index_settled_against_itself_is_told_alpha_says_nothing(tmp_path, monkeypatch):
+    log = TradingMemoryLog({"memory_log_path": str(tmp_path / "log.md")})
+    log.store_decision(ticker="^NSEI", trade_date="2025-01-06", final_trade_decision="Rating: Buy")
+    monkeypatch.setattr(settlement, "fetch_returns", lambda *a, **k: (0.02, 0.0, 5, "2025-01-14"))
+    reflector = MagicMock()
+    reflector.reflect_on_final_decision.return_value = "lesson"
+    settlement.settle_pending("^NSEI", log, reflector, {"benchmark_map": {"^NSEI": "^NSEI"}})
+    assert "judge the call on the raw return" in reflector.reflect_on_final_decision.call_args.kwargs["benchmark_name"]

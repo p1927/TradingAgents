@@ -167,7 +167,10 @@ def settle_pending(ticker: str, memory_log, reflector, config: dict, wait: bool 
                     final_decision=entry.get("decision", ""),
                     raw_return=raw,
                     alpha_return=alpha,
-                    benchmark_name=benchmark,
+                    benchmark_name=benchmark if benchmark != normalize_symbol(ticker) else (
+                        f"{benchmark} (the analyzed index itself: alpha is zero by construction, "
+                        "judge the call on the raw return)"
+                    ),
                     holding_days=days,
                 )
             except Exception as exc:
