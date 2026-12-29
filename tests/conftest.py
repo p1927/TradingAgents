@@ -146,6 +146,10 @@ def _open_provider_allow_list(monkeypatch):
     except ImportError:
         return
     monkeypatch.setattr(registry, "require_generative_provider", lambda provider: str(provider).lower())
+    # The CLI reads the same allow-list to filter its menu and refuse a sign-in: open it too.
+    import cli.prompts
+
+    monkeypatch.setattr(cli.prompts, "_allowed_provider_keys", lambda: None)
 
 
 @pytest.fixture(autouse=True)
