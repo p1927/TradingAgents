@@ -254,7 +254,13 @@ export async function runDebate(
     sentiment_report: reports.social ?? "",
     news_report: reports.news ?? "",
     fundamentals_report: reports.fundamentals ?? "",
-    investment_debate_state: { history, bull_history: bull, bear_history: bear, judge_decision: plan },
+    investment_debate_state: {
+      history,
+      bull_history: bull,
+      bear_history: bear,
+      current_response: plan,
+      judge_decision: plan,
+    },
     investment_plan: plan,
     trader_investment_plan: trader,
     risk_debate_state: {

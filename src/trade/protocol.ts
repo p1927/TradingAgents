@@ -88,6 +88,8 @@ export type DebateState = {
     history: string;
     bull_history: string;
     bear_history: string;
+    /** The research manager's plan, the debate's last word. */
+    current_response: string;
     judge_decision: string;
   };
   investment_plan: string;
