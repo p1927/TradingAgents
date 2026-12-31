@@ -59,6 +59,7 @@ export const startSchema = z.object({
     })
     .optional(),
   stall_ms: z.number().int().positive().default(150_000),
+  checkpoint: z.record(z.string(), z.string().min(1)).optional(),
 });
 export type Start = z.infer<typeof startSchema>;
 
@@ -76,6 +77,8 @@ export type FromDebate =
   | { type: "slot"; id: string }
   | { type: "usage"; model: string; input_tokens: number; output_tokens: number }
   | { type: "stage"; name: string }
+  | { type: "checkpoint_ready" }
+  | { type: "checkpoint"; id: string; step: string; answer: string }
   | { type: "result"; state: DebateState }
   | { type: "error"; message: string };
 

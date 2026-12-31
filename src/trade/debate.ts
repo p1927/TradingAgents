@@ -19,6 +19,7 @@ export type Host = {
   tool(name: string, args: JsonValue, signal: AbortSignal): Promise<{ output: string; isError: boolean }>;
   usage(model: string, usage: Usage): void;
   stage(name: string): void;
+  checkpoint?(step: string, answer: string): Promise<void>;
 };
 
 export type Clients = { deep: ModelClient; quick: ModelClient };
@@ -48,6 +49,7 @@ function hostTool(spec: Start["analysts"][number]["tools"][number], host: Host):
 
 type Ask = {
   name: string;
+  step: string;
   client: ModelClient;
   system: string;
   brief: string;
@@ -102,20 +104,25 @@ export async function runDebate(
     start.portfolio_context.trim() ||
     "Portfolio context: not provided. You do not know the caller's current holdings or cash, so do not " +
       "assume a flat book; give direction and sizing guidance in terms the caller can apply to their own position.";
+  const complete = async (role: Ask): Promise<string> => {
+    const saved = start.checkpoint?.[role.step];
+    if (typeof saved === "string") return saved;
+    const answer = await ask(role, host, signal);
+    await host.checkpoint?.(role.step, answer);
+    return answer;
+  };
   const say = (role: Omit<Ask, "system" | "steps"> & { system?: string }) =>
-    ask(
-      { steps: 1, maxTokens: start.model.max_tokens, ...role, system: (role.system ?? PLAIN) + language },
-      host,
-      signal,
-    );
+    complete({ steps: 1, maxTokens: start.model.max_tokens, ...role, system: (role.system ?? PLAIN) + language });
 
   const analyst = async (entry: Start["analysts"][number]): Promise<[AnalystKey, string]> => {
     const name = `${entry.key} analyst`;
+    const step = `analyst:${entry.key}`;
     if (entry.key === "social") {
       const data = start.sentiment;
       if (!data) throw new Error("the sentiment analyst needs the host's sentiment data");
       const report = await say({
         name,
+        step,
         client: clients.quick,
         system:
           `You are a helpful AI assistant, collaborating with other assistants. Report what your tools support; ` +
@@ -141,20 +148,17 @@ export async function runDebate(
           ? P.NEWS(assetType === "stock" ? "company" : "asset", entry.guidance)
           : P.FUNDAMENTALS;
     const tools = entry.tools.map((tool) => hostTool(tool, host));
-    const report = await ask(
-      {
-        name,
-        client: clients.quick,
-        system:
-          P.ANALYST_FRAME({ tools: tools.map((t) => t.name).join(", "), date, instrument, role }) + language,
-        brief: ticker,
-        tools,
-        steps: start.rounds.tools,
-        maxTokens: start.model.max_tokens,
-      },
-      host,
-      signal,
-    );
+    const report = await complete({
+      name,
+      step,
+      client: clients.quick,
+      system:
+        P.ANALYST_FRAME({ tools: tools.map((t) => t.name).join(", "), date, instrument, role }) + language,
+      brief: ticker,
+      tools,
+      steps: start.rounds.tools,
+      maxTokens: start.model.max_tokens,
+    });
     return [entry.key, report];
   };
 
@@ -186,7 +190,7 @@ export async function runDebate(
       history,
       opponent: orOpening(latest, isBull ? "bear analyst" : "bull analyst"),
     });
-    latest = `${who}: ${await say({ name: who, client: clients.quick, brief: prompt })}`;
+    latest = `${who}: ${await say({ step: `investment:${turn}`, name: who, client: clients.quick, brief: prompt })}`;
     history += `\n${latest}`;
     if (isBull) bull += `\n${latest}`;
     else bear += `\n${latest}`;
@@ -194,11 +198,13 @@ export async function runDebate(
 
   const plan = await say({
     name: "Research Manager",
+    step: "plan",
     client: clients.deep,
     brief: P.RESEARCH_MANAGER({ instrument, history }),
   });
   const trader = await say({
     name: "Trader",
+    step: "trader",
     client: clients.quick,
     system: P.TRADER_SYSTEM(Boolean(reports.market?.trim())),
     brief: P.TRADER({
@@ -222,6 +228,7 @@ export async function runDebate(
     for (const [key, who, prompt] of speakers) {
       const text = await say({
         name: who,
+        step: `risk:${round}:${key}`,
         client: clients.quick,
         brief: prompt({
           ...context,
@@ -241,6 +248,7 @@ export async function runDebate(
 
   const decision = await say({
     name: "Portfolio Manager",
+    step: "decision",
     client: clients.deep,
     brief: P.PORTFOLIO_MANAGER({
       instrument,

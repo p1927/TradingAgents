@@ -28,8 +28,15 @@ export async function serve({ lines, send, env, fetch = globalThis.fetch }: Serv
     const id = String(++next);
     return new Promise((resolve, reject) => {
       if (gone.signal.aborted) return reject(new Error("the host went away"));
-      waiting.set(id, resolve);
-      gone.signal.addEventListener("abort", () => reject(new Error("the host went away")), { once: true });
+      const abort = () => {
+        waiting.delete(id);
+        reject(new Error("the host went away"));
+      };
+      waiting.set(id, (reply) => {
+        gone.signal.removeEventListener("abort", abort);
+        resolve(reply);
+      });
+      gone.signal.addEventListener("abort", abort, { once: true });
       send(message(id));
     });
   };
@@ -77,7 +84,16 @@ export async function serve({ lines, send, env, fetch = globalThis.fetch }: Serv
       usage: (model, usage) =>
         send({ type: "usage", model, input_tokens: usage.inputTokens, output_tokens: usage.outputTokens }),
       stage: (name) => send({ type: "stage", name }),
+      ...(start.checkpoint === undefined
+        ? {}
+        : {
+            async checkpoint(step: string, answer: string) {
+              const reply = await call((id) => ({ type: "checkpoint", id, step, answer }));
+              if (reply.isError) throw new Error(reply.output);
+            },
+          }),
     };
+    if (start.checkpoint !== undefined) send({ type: "checkpoint_ready" });
     const state = await runDebate(
       start,
       { deep: client(start.model.deep), quick: client(start.model.quick) },

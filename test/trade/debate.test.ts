@@ -140,3 +140,28 @@ test("the host's output cap is asked of MiniMax on every request", async () => {
   expect(await serve({ ...io, env: { MINIMAX_API_KEY: "k" }, fetch: fake })).toBe(0);
   expect(bodies.every((body) => body.max_completion_tokens === 777)).toBe(true);
 });
+
+test("an interrupted debate resumes after the last acknowledged role", async () => {
+  const saved: Record<string, string> = {};
+  const interrupted = host({ ...start, checkpoint: {} }, (message) => {
+    if (message.type !== "checkpoint") return reply(message);
+    if (message.step === "investment:0") {
+      return { type: "reply", id: message.id, isError: true, output: "disk unavailable" };
+    }
+    saved[message.step] = message.answer;
+    return { type: "reply", id: message.id };
+  });
+  const fake = (async () => sse({ content: "**Rating**: Hold" }, "stop")) as unknown as typeof fetch;
+  expect(await serve({ ...interrupted, env: { MINIMAX_API_KEY: "k" }, fetch: fake })).toBe(1);
+  expect(interrupted.sent[0]).toEqual({ type: "checkpoint_ready" });
+  expect(Object.keys(saved)).toEqual(["analyst:market"]);
+  expect(interrupted.sent.at(-1)).toMatchObject({ type: "error", message: "disk unavailable" });
+
+  const resumed = host({ ...start, checkpoint: saved }, (message) =>
+    message.type === "checkpoint" ? { type: "reply", id: message.id } : reply(message),
+  );
+  expect(await serve({ ...resumed, env: { MINIMAX_API_KEY: "k" }, fetch: fake })).toBe(0);
+  expect(resumed.sent.filter((message) => message.type === "stage").map((message) => message.name))
+    .not.toContain("market analyst");
+  expect(resumed.sent.at(-1)).toMatchObject({ type: "result", state: { market_report: saved["analyst:market"] } });
+});
